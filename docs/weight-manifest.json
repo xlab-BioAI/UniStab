@@ -1,0 +1,6 @@
+{
+  "esmfold_3B_v1.pt": "e9a52579027e77d2d2e0a18218e755821f395730e86624cab9413dc117f5ca62",
+  "esm2_t36_3B_UR50D.pt": "7de8b4082ba15891959ab368b77ce3886697af1efb16d3c9e9e7b0c5d3f07500",
+  "esm2_t36_3B_UR50D-contact-regression.pt": "4da500eab246481dc9c8c95bc7b1d02f2803d761c380b0e95186d4a07d0fc84e",
+  "unistab.ckpt": "f2478fb5147f9f2939ae617fae7755849fd0c7ad4c0ef2d6fe5089629bdfe899"
+}

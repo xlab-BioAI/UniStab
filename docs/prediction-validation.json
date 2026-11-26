@@ -1,0 +1,95 @@
+{
+  "refactor-old": {
+    "device": "cuda:0",
+    "requested_backend": "torch",
+    "torch": "1.12.1+cu113",
+    "label_sign": "negative-stabilizing",
+    "batch_size": 1,
+    "observed_attention_backends": [
+      "torch"
+    ],
+    "elapsed_seconds_including_load": 61.68919865787029,
+    "peak_allocated_bytes": 8600973824,
+    "checkpoint_sha256": "f2478fb5147f9f2939ae617fae7755849fd0c7ad4c0ef2d6fe5089629bdfe899",
+    "predictions": [
+      0.2746305763721466,
+      0.1315656304359436,
+      0.736132800579071
+    ]
+  },
+  "modern": {
+    "device": "cuda:0",
+    "requested_backend": "torch",
+    "torch": "2.2.2+cu121",
+    "label_sign": "negative-stabilizing",
+    "batch_size": 1,
+    "observed_attention_backends": [
+      "torch"
+    ],
+    "elapsed_seconds_including_load": 53.28567261248827,
+    "peak_allocated_bytes": 8598910464,
+    "checkpoint_sha256": "f2478fb5147f9f2939ae617fae7755849fd0c7ad4c0ef2d6fe5089629bdfe899",
+    "predictions": [
+      0.2733630836009979,
+      0.12880204617977142,
+      0.7381709218025208
+    ]
+  },
+  "offline": {
+    "device": "cuda:0",
+    "requested_backend": "torch",
+    "torch": "2.2.2+cu121",
+    "label_sign": "negative-stabilizing",
+    "batch_size": 1,
+    "observed_attention_backends": [
+      "torch"
+    ],
+    "elapsed_seconds_including_load": 52.57062590122223,
+    "peak_allocated_bytes": 8598910464,
+    "checkpoint_sha256": "f2478fb5147f9f2939ae617fae7755849fd0c7ad4c0ef2d6fe5089629bdfe899",
+    "predictions": [
+      0.2733630836009979,
+      0.12880204617977142,
+      0.7381709218025208
+    ]
+  },
+  "modern-batch2": {
+    "device": "cuda:0",
+    "requested_backend": "auto",
+    "torch": "2.2.2+cu121",
+    "label_sign": "positive-stabilizing",
+    "batch_size": 2,
+    "observed_attention_backends": [
+      "torch"
+    ],
+    "elapsed_seconds_including_load": 59.99707993865013,
+    "peak_allocated_bytes": 8626352128,
+    "checkpoint_sha256": "f2478fb5147f9f2939ae617fae7755849fd0c7ad4c0ef2d6fe5089629bdfe899",
+    "predictions": [
+      0.2740888297557831,
+      0.0861404538154602,
+      0.7381709218025208
+    ]
+  },
+  "container": {
+    "device": "cuda:0",
+    "requested_backend": "torch",
+    "torch": "2.2.2+cu121",
+    "label_sign": "negative-stabilizing",
+    "batch_size": 1,
+    "observed_attention_backends": [
+      "torch"
+    ],
+    "elapsed_seconds_including_load": 58.5890399068594,
+    "peak_allocated_bytes": 8598910464,
+    "checkpoint_sha256": "f2478fb5147f9f2939ae617fae7755849fd0c7ad4c0ef2d6fe5089629bdfe899",
+    "predictions": [
+      0.2733630836009979,
+      0.12880204617977142,
+      0.7381709218025208
+    ],
+    "network": "none",
+    "gpu_access": "explicit device and driver-library mounts; NVIDIA runtime unavailable",
+    "image_id": "sha256:8beba36c850b1e8042bbe4c69c4d3775be26cabca15d6d934a6feb62f89a12cd"
+  }
+}

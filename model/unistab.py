@@ -1,7 +1,5 @@
 import torch
-import numpy as np
 import torch.nn as nn
-from ipdb import set_trace
 from dataclasses import dataclass
 from model.modules.pooling import *
 from model.modules.esmfold_trunk import SimpleTrunkExtractor

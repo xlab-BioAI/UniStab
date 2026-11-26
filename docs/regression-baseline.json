@@ -1,0 +1,39 @@
+{
+  "source_revision": "27e454a90448132960af8634fd50a68b0bf266b7",
+  "torch": "1.12.1+cu113",
+  "lightning": "1.5.10",
+  "device": "NVIDIA GeForce RTX 4090",
+  "checkpoint_sha256": "f2478fb5147f9f2939ae617fae7755849fd0c7ad4c0ef2d6fe5089629bdfe899",
+  "samples": [
+    {
+      "WT_name": "EA|run2_0325_0005.pdb",
+      "wt_seq": "DEVTIHLGDKTIRVDGLDKELLEILKELARRGADEEELRKEIERWER",
+      "mut_seq": "QEVTIHLGDKTIRVDGLDKELLEILKELARRGADEEELRKEIERWER",
+      "ddG_ML": "-0.0722964473489096"
+    },
+    {
+      "WT_name": "1E0L.pdb",
+      "wt_seq": "GATAVSEWTEYKTADGKTYYYNNRTLESTWEKPQELK",
+      "mut_seq": "GATAVSEWQEYKTADGKTYYYNQRTLESTWEKPQELK",
+      "ddG_ML": "0.0136668596732469"
+    },
+    {
+      "WT_name": "EA|run2_0325_0005.pdb",
+      "wt_seq": "DEVTIHLGDKTIRVDGLDKELLEILKELARRGADEEELRKEIERWER",
+      "mut_seq": "GDEVTIHLGDKTIRVDGLDKELLEILKELARRGADEEELRKEIERWER",
+      "ddG_ML": "0.0880146872307503"
+    }
+  ],
+  "predictions_by_batch_size": {
+    "1": [
+      0.2746305763721466,
+      0.1315656304359436,
+      0.736132800579071
+    ],
+    "2": [
+      0.2740493416786194,
+      0.0866503119468689,
+      0.736132800579071
+    ]
+  }
+}

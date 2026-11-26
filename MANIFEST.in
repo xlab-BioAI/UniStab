@@ -1,0 +1,6 @@
+include Dockerfile env.yaml requirements.lock
+recursive-include scripts *.py *.sh
+recursive-include patches *.patch
+recursive-include config *.yaml
+recursive-include examples *.csv
+recursive-include docs *.md *.json *.yaml

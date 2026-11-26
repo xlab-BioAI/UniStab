@@ -23,7 +23,7 @@ class DDGDataModule(pl.LightningDataModule):
             batch_size=self.batch_size, 
             shuffle=True,
             num_workers=self.num_workers,
-            collate_fn=lambda b: tied_featurize_mut(b)
+            collate_fn=tied_featurize_mut
         )
     
     def val_dataloader(self):
@@ -32,7 +32,7 @@ class DDGDataModule(pl.LightningDataModule):
             batch_size=self.batch_size, 
             shuffle=False,
             num_workers=self.num_workers,
-            collate_fn=lambda b: tied_featurize_mut(b)
+            collate_fn=tied_featurize_mut
         )
     
     def test_dataloader(self):
@@ -41,7 +41,7 @@ class DDGDataModule(pl.LightningDataModule):
             batch_size=self.batch_size, 
             shuffle=False,
             num_workers=self.num_workers,
-            collate_fn=lambda b: tied_featurize_mut(b),
+            collate_fn=tied_featurize_mut,
             pin_memory=True
         )
         

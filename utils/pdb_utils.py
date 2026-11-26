@@ -1,6 +1,4 @@
 import torch
-from ipdb import set_trace
-from torch.utils.data import DataLoader
 
 def tied_featurize_mut(batch, device='cpu'):
     """use standard OpenFold encoding"""
@@ -37,26 +35,3 @@ def tied_featurize_mut(batch, device='cpu'):
         'mut_mask': mut_mask.to(device),
         'ddg': torch.tensor(ddg_values, dtype=torch.float32, device=device)
     }
-if __name__ == "__main__":
-    from datasets.megadataset import MegaDataset
-    from omegaconf import OmegaConf
-    
-    cfg = OmegaConf.create(
-        {
-            "data_loc":{
-                "megascale_csv": "data/mutation_data_with_wildtype.csv",
-                "megascale_splits": "data/splits.pkl"
-                
-            }
-        }
-        
-    )
-    
-    dataset = MegaDataset(cfg, "train")
-    
-    dataloader = DataLoader(dataset, batch_size=256, shuffle=True, collate_fn=lambda x: tied_featurize_mut(x))
-    
-    for batch in dataloader:
-        print(batch)
-        set_trace()
-        print("test")

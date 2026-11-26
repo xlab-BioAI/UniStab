@@ -1,14 +1,10 @@
-import os
 import argparse
-import torch
-import matplotlib.pyplot as plt
 import pytorch_lightning as pl
 from pytorch_lightning.callbacks import ModelCheckpoint, EarlyStopping
 from pytorch_lightning.loggers import TensorBoardLogger
-from omegaconf import OmegaConf
-from lightning_model import LightningDDGModel
-from lightning_data import DDGDataModule
-from utils.config import load_config, save_config
+from src.lightning_model import LightningDDGModel
+from src.lightning_data import DDGDataModule
+from utils.config import load_config
 
     
 def main():

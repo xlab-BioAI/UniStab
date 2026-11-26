@@ -1,8 +1,4 @@
-# setup.py
-from setuptools import setup, find_packages
+"""Compatibility entry point; package metadata lives in pyproject.toml."""
+from setuptools import setup
 
-setup(
-    name="unistab",
-    version="1.0",
-    packages=find_packages(),
-)
+setup()

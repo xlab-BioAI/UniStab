@@ -1,0 +1,68 @@
+name: Publish validated image
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Existing release tag (vX.Y.Z) with completed GPU validation'
+        required: true
+      validation_record:
+        description: 'URL of GPU and prediction regression evidence for this release'
+        required: true
+permissions:
+  contents: read
+jobs:
+  publish:
+    # Configure this environment with required reviewers before first publication.
+    environment: container-release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.version }}
+      - name: Validate release inputs
+        env:
+          VERSION: ${{ inputs.version }}
+          RECORD: ${{ inputs.validation_record }}
+        run: |
+          [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$RECORD" == https://* ]]
+          echo "Validation evidence: $RECORD" >> "$GITHUB_STEP_SUMMARY"
+          echo "REVISION=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+      - name: Enforce recorded release gates
+        run: |
+          python3 - <<'PY'
+          import json
+          report = json.load(open("docs/release-validation.json"))
+          required = ["unit_tests", "published_checkpoint_regression", "container_build", "container_gpu", "container_offline"]
+          failed = [name for name in required if report["checks"].get(name) is not True]
+          if failed:
+              raise SystemExit("Release blocked: " + ", ".join(failed))
+          PY
+      - name: Require successful checks for this exact revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$REVISION&status=completed&per_page=20" --jq '.workflow_runs | any(.conclusion == "success")')
+          test "$passed" = true
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ghcr.io/xlab-bioai/unistab:${{ inputs.version }}
+            ghcr.io/xlab-bioai/unistab:latest
+          labels: |
+            org.opencontainers.image.source=https://github.com/xlab-BioAI/UniStab
+            org.opencontainers.image.revision=${{ env.REVISION }}
+            org.opencontainers.image.version=${{ inputs.version }}

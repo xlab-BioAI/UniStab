@@ -1,6 +1,5 @@
 # https://github.com/BytedProtein/ByProt/blob/dd279dc85f76ee2c28c819b71bf3911b90159f0a/src/byprot/utils/config.py
 import os
-import yaml
 import logging
 from omegaconf import OmegaConf, DictConfig
 from pytorch_lightning.utilities import rank_zero_only
@@ -48,9 +47,9 @@ def load_config(config_path: str, overrides: list = None) -> DictConfig:
 
 def save_config(cfg: DictConfig, save_path: str):
     """save config to file"""
-    os.makedirs(os.path.dirname(save_path), exist_ok=True)
+    os.makedirs(os.path.dirname(save_path) or ".", exist_ok=True)
     with open(save_path, 'w') as f:
-        yaml.dump(OmegaConf.to_yaml(cfg), f, default_flow_style=False)
+        f.write(OmegaConf.to_yaml(cfg))
 
 def compose_config(**kwds):
     return OmegaConf.create(kwds)
@@ -60,3 +59,18 @@ def merge_config(config, override_config):
     return OmegaConf.merge(config, override_config)
 
 
+
+
+def to_plain_config(value):
+    """Convert legacy config objects to YAML-safe metadata without changing checkpoints."""
+    if OmegaConf.is_config(value):
+        return OmegaConf.to_container(value, resolve=True)
+    if isinstance(value, dict):
+        return {key: to_plain_config(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [to_plain_config(item) for item in value]
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    if hasattr(value, '__dict__'):
+        return to_plain_config(vars(value))
+    raise TypeError(f"Unsupported configuration value: {type(value).__name__}")

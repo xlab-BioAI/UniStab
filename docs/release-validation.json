@@ -1,0 +1,35 @@
+{
+  "checks": {
+    "unit_tests": true,
+    "published_checkpoint_load": true,
+    "gpu_training_smoke": true,
+    "published_checkpoint_regression": false,
+    "container_build": true,
+    "container_gpu": false,
+    "container_offline": true,
+    "container_gpu_manual_mounts": true
+  },
+  "evidence": "validation.md",
+  "reason": "Maintainer accepts the observed numerical migration difference; original tolerance result remains false. Preview publication authorized. Standard Docker --gpus validation remains pending; latest is not updated.",
+  "maintainer_acceptance": {
+    "date": "2026-11-25",
+    "scope": "Observed migration differences on the three tested examples",
+    "max_absolute_difference": 0.0027635843,
+    "accepted": true,
+    "original_tolerance_passed": false
+  },
+  "preview_publication": {
+    "tag": "ghcr.io/xtanh/unistab:1.1.0-preview.20261125",
+    "digest": "sha256:6299eaf8b806fdbadd9e3ef822a93c423c94c3431ba2262416149e64c0bec672",
+    "status": "uploaded",
+    "date": "2026-11-25",
+    "account": "xtanh",
+    "visibility": "public",
+    "anonymous_access": true,
+    "latest_updated": false,
+    "source": "Uncommitted working tree based on 27e454a90448132960af8634fd50a68b0bf266b7; runtime identical to tested local image",
+    "package_url": "https://github.com/users/xtanh/packages/container/package/unistab",
+    "anonymous_access_verified_date": "2026-11-26",
+    "anonymous_access_check": "Retrieved digest, manifest and image config with empty Docker credential configuration; full layer download not repeated"
+  }
+}

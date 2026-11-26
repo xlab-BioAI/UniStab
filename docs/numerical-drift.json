@@ -1,0 +1,64 @@
+{
+  "modern-activations.npz": {
+    "esm_last": {
+      "max_abs_difference": 0.015625,
+      "mean_abs_difference": 0.0003422972222324461
+    },
+    "trunk_sequence": {
+      "max_abs_difference": 10.5966796875,
+      "mean_abs_difference": 0.05458323657512665
+    },
+    "trunk_pair": {
+      "max_abs_difference": 0.6466789245605469,
+      "mean_abs_difference": 0.023580677807331085
+    },
+    "structure": {
+      "max_abs_difference": 0.016780853271484375,
+      "mean_abs_difference": 0.0009252186864614487
+    },
+    "pool": {
+      "max_abs_difference": 0.003671303391456604,
+      "mean_abs_difference": 0.0004366778302937746
+    },
+    "ddg": {
+      "max_abs_difference": 0.00276358425617218,
+      "mean_abs_difference": 0.002023066161200404
+    },
+    "predictions": [
+      0.2733630836009979,
+      0.12880204617977142,
+      0.7381709218025208
+    ]
+  },
+  "modern-activations.npz.no-reduction.npz": {
+    "esm_last": {
+      "max_abs_difference": 0.015625,
+      "mean_abs_difference": 0.0003422972222324461
+    },
+    "trunk_sequence": {
+      "max_abs_difference": 10.5966796875,
+      "mean_abs_difference": 0.05458323657512665
+    },
+    "trunk_pair": {
+      "max_abs_difference": 0.6466789245605469,
+      "mean_abs_difference": 0.023580677807331085
+    },
+    "structure": {
+      "max_abs_difference": 0.016780853271484375,
+      "mean_abs_difference": 0.0009252186864614487
+    },
+    "pool": {
+      "max_abs_difference": 0.003671303391456604,
+      "mean_abs_difference": 0.0004366778302937746
+    },
+    "ddg": {
+      "max_abs_difference": 0.00276358425617218,
+      "mean_abs_difference": 0.002023066161200404
+    },
+    "predictions": [
+      0.2733630836009979,
+      0.12880204617977142,
+      0.7381709218025208
+    ]
+  }
+}

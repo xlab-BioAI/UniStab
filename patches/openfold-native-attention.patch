@@ -1,0 +1,272 @@
+diff --git a/openfold/model/primitives.py b/openfold/model/primitives.py
+index 354d2cb..23266a6 100644
+--- a/openfold/model/primitives.py
++++ b/openfold/model/primitives.py
+@@ -15,6 +15,7 @@
+ from functools import partial
+ import importlib
+ import math
++import os
+ from typing import Optional, Callable, List, Tuple, Sequence
+ import numpy as np
+ 
+@@ -35,6 +36,7 @@ from scipy.stats import truncnorm
+ from openfold.utils.checkpointing import get_checkpoint_fn
+ from openfold.utils.chunk_utils import _chunk_slice
+ from openfold.utils.kernel.attention_core import attention_core
++from openfold.utils.kernel.unistab_attention import report_backend
+ from openfold.utils.tensor_utils import (
+     permute_final_dims,
+     flatten_final_dims,
+@@ -240,6 +242,7 @@ def softmax_no_cast(t: torch.Tensor, dim: int = -1) -> torch.Tensor:
+ 
+ #@torch.jit.script
+ def _attention(query: torch.Tensor, key: torch.Tensor, value: torch.Tensor, biases: List[torch.Tensor]) -> torch.Tensor:
++    report_backend("torch", "standard OpenFold attention")
+     # [*, H, C_hidden, K]
+     key = permute_final_dims(key, (1, 0))
+ 
+@@ -466,6 +469,8 @@ class Attention(nn.Module):
+                 "use flash_mask instead"
+             )
+ 
++        if os.environ.get("UNISTAB_ATTENTION_BACKEND", "auto") == "cuda":
++            use_memory_efficient_kernel = True
+         attn_options = [use_memory_efficient_kernel, use_lma, use_flash]
+         if(sum(attn_options) > 1):
+             raise ValueError(
+diff --git a/openfold/model/structure_module.py b/openfold/model/structure_module.py
+index 61f7383..3d0c45c 100644
+--- a/openfold/model/structure_module.py
++++ b/openfold/model/structure_module.py
+@@ -39,7 +39,8 @@ from openfold.utils.tensor_utils import (
+     flatten_final_dims,
+ )
+ 
+-attn_core_inplace_cuda = importlib.import_module("attn_core_inplace_cuda")
++from openfold.utils.kernel.attention_core import attn_core_inplace_cuda
++from openfold.utils.kernel.unistab_attention import structure_softmax
+ 
+ 
+ class AngleResnetBlock(nn.Module):
+@@ -351,11 +352,7 @@ class InvariantPointAttention(nn.Module):
+             del pt_att
+             a += square_mask.unsqueeze(-3)
+             # in-place softmax
+-            attn_core_inplace_cuda.forward_(
+-                a,
+-                reduce(mul, a.shape[:-1]),
+-                a.shape[-1],
+-            )
++            a = structure_softmax(a, attn_core_inplace_cuda)
+         else:
+             a = a + pt_att 
+             a = a + square_mask.unsqueeze(-3)
+diff --git a/openfold/utils/__init__.py b/openfold/utils/__init__.py
+index b552ad1..c53c1a4 100644
+--- a/openfold/utils/__init__.py
++++ b/openfold/utils/__init__.py
+@@ -10,9 +10,14 @@ __all__ = [
+     for f in _files
+     if os.path.isfile(f) and not f.endswith("__init__.py")
+ ] + ["kernel"]
+-_modules = [(m, importlib.import_module("." + m, __name__)) for m in __all__]
+-for _m in _modules:
+-    globals()[_m[0]] = _m[1]
++# Load optional utility modules only when requested. Eagerly importing logger
++# otherwise makes ESMFold inference depend on NVIDIA's training-only dllogger.
++def __getattr__(name):
++    if name not in __all__:
++        raise AttributeError(name)
++    module = importlib.import_module("." + name, __name__)
++    globals()[name] = module
++    return module
+ 
+-# Avoid needlessly cluttering the global namespace
+-del _files, _m, _modules
++
++del _files
+diff --git a/openfold/utils/kernel/attention_core.py b/openfold/utils/kernel/attention_core.py
+index 362ea30..0a3cab4 100644
+--- a/openfold/utils/kernel/attention_core.py
++++ b/openfold/utils/kernel/attention_core.py
+@@ -17,7 +17,12 @@ from operator import mul
+ 
+ import torch
+ 
+-attn_core_inplace_cuda = importlib.import_module("attn_core_inplace_cuda")
++from .unistab_attention import dispatch_attention
++
++try:
++    attn_core_inplace_cuda = importlib.import_module("attn_core_inplace_cuda")
++except (ImportError, OSError):
++    attn_core_inplace_cuda = None
+ 
+ 
+ SUPPORTED_DTYPES = [torch.float32, torch.bfloat16]
+@@ -100,4 +105,6 @@ class AttentionCoreFunction(torch.autograd.Function):
+ 
+         return grad_q, grad_k, grad_v, grad_bias_1, grad_bias_2
+ 
+-attention_core = AttentionCoreFunction.apply
++def attention_core(q, k, v, bias_1=None, bias_2=None):
++    return dispatch_attention(attn_core_inplace_cuda, AttentionCoreFunction.apply,
++                              q, k, v, bias_1, bias_2)
+diff --git a/openfold/utils/kernel/unistab_attention.py b/openfold/utils/kernel/unistab_attention.py
+new file mode 100644
+index 0000000..d4b1de3
+--- /dev/null
++++ b/openfold/utils/kernel/unistab_attention.py
+@@ -0,0 +1,88 @@
++# Copyright 2021 AlQuraishi Laboratory; UniStab compatibility additions 2026.
++# Licensed under the Apache License, Version 2.0 (see LICENSE).
++"""Native attention with the same pre-scaled Q and additive bias contract."""
++import logging
++import os
++
++import torch
++
++_LOG = logging.getLogger(__name__)
++_REPORTED = set()
++
++
++def report_backend(backend, reason=""):
++    key = (backend, reason)
++    if key not in _REPORTED:
++        _LOG.info("OpenFold attention backend: %s%s", backend, f" ({reason})" if reason else "")
++        _REPORTED.add(key)
++
++
++def native_attention(q, k, v, bias_1=None, bias_2=None):
++    if bias_1 is None and bias_2 is not None:
++        raise ValueError("bias_1 must be specified before bias_2")
++    # OpenFold scales Q before calling this function. Do not scale again.
++    logits = torch.matmul(q, k.transpose(-1, -2))
++    if bias_1 is not None:
++        logits = logits + bias_1
++    if bias_2 is not None:
++        logits = logits + bias_2
++    if logits.dtype == torch.bfloat16:
++        # Match OpenFold's softmax_no_cast under AMP.
++        with torch.cuda.amp.autocast(enabled=False):
++            weights = torch.softmax(logits, dim=-1)
++    else:
++        weights = torch.softmax(logits, dim=-1)
++    return torch.matmul(weights, v)
++
++
++def dispatch_attention(extension, cuda_function, q, k, v, bias_1=None, bias_2=None):
++    mode = os.environ.get("UNISTAB_ATTENTION_BACKEND", "auto")
++    if mode not in {"auto", "torch", "cuda"}:
++        raise ValueError("UNISTAB_ATTENTION_BACKEND must be auto, torch, or cuda")
++    # The pinned CUDA backward kernel assumes square attention and contiguous V.
++    compatible = (extension is not None and q.is_cuda
++                  and q.dtype in {torch.float32, torch.bfloat16}
++                  and q.dtype == k.dtype == v.dtype and q.device == k.device == v.device
++                  and q.shape[-2] == k.shape[-2] and v.is_contiguous())
++    if mode == "cuda" and not compatible:
++        raise RuntimeError("OpenFold CUDA attention requested but extension, device, or dtype is incompatible")
++    if mode == "torch" or not compatible:
++        report_backend("torch", "explicit selection" if mode == "torch" else "extension/device/dtype unavailable")
++        return native_attention(q, k, v, bias_1, bias_2)
++    try:
++        result = cuda_function(q, k, v, bias_1, bias_2)
++    except RuntimeError as exc:
++        # Only known binary/architecture failures allow fallback. Never mask OOM.
++        incompatible = any(text in str(exc).lower() for text in (
++            "no kernel image is available", "invalid device function", "undefined symbol"))
++        if mode != "auto" or not incompatible:
++            raise
++        report_backend("torch", str(exc))
++        return native_attention(q, k, v, bias_1, bias_2)
++    report_backend("cuda")
++    return result
++
++
++def structure_softmax(logits, extension):
++    """Fallback for structure-module inference's separate in-place CUDA call."""
++    mode = os.environ.get("UNISTAB_ATTENTION_BACKEND", "auto")
++    if mode not in {"auto", "torch", "cuda"}:
++        raise ValueError("UNISTAB_ATTENTION_BACKEND must be auto, torch, or cuda")
++    compatible = (extension is not None and logits.is_cuda
++                  and logits.dtype in {torch.float32, torch.bfloat16}
++                  and not logits.requires_grad)
++    if mode == "cuda" and not compatible:
++        raise RuntimeError("Structure CUDA softmax requested but extension/device/dtype is incompatible")
++    if mode != "torch" and compatible:
++        from functools import reduce
++        from operator import mul
++        try:
++            extension.forward_(logits, reduce(mul, logits.shape[:-1]), logits.shape[-1])
++            report_backend("cuda", "structure softmax")
++            return logits
++        except RuntimeError as exc:
++            if mode != "auto" or not any(text in str(exc).lower() for text in (
++                "no kernel image is available", "invalid device function", "undefined symbol")):
++                raise
++    report_backend("torch", "structure softmax")
++    return torch.softmax(logits, dim=-1)
+diff --git a/setup.py b/setup.py
+index 1d5c3a0..92d5fe9 100644
+--- a/setup.py
++++ b/setup.py
+@@ -16,9 +16,10 @@ import os
+ from setuptools import setup, Extension, find_packages
+ import subprocess
+ 
+-from torch.utils.cpp_extension import BuildExtension, CUDAExtension, CUDA_HOME
+-
+-from scripts.utils import get_nvidia_cc
++# The default build must not import CUDA build helpers or probe GPU/toolkit state.
++build_cuda = os.environ.get("UNISTAB_BUILD_CUDA", "0") == "1"
++if build_cuda:
++    from torch.utils.cpp_extension import BuildExtension, CUDAExtension, CUDA_HOME
+ 
+ 
+ version_dependent_macros = [
+@@ -46,29 +47,12 @@ def get_cuda_bare_metal_version(cuda_dir):
+ 
+     return raw_output, bare_metal_major, bare_metal_minor
+ 
+-compute_capabilities = set([
+-    (3, 7), # K80, e.g.
+-    (5, 2), # Titan X
+-    (6, 1), # GeForce 1000-series
+-])
+-
+-compute_capabilities.add((7, 0))
+-_, bare_metal_major, _ = get_cuda_bare_metal_version(CUDA_HOME)
+-if int(bare_metal_major) >= 11:
+-    compute_capabilities.add((8, 0))
+-
+-compute_capability, _ = get_nvidia_cc()
+-if compute_capability is not None:
+-    compute_capabilities = set([compute_capability])
+-
+-cc_flag = []
+-for major, minor in list(compute_capabilities):
+-    cc_flag.extend([
+-        '-gencode',
+-        f'arch=compute_{major}{minor},code=sm_{major}{minor}',
+-    ])
++if build_cuda:
++    if CUDA_HOME is None:
++        raise RuntimeError("UNISTAB_BUILD_CUDA=1 requires a CUDA toolkit")
++    # Let PyTorch honor TORCH_CUDA_ARCH_LIST. No hardcoded obsolete architectures.
++    extra_cuda_flags = [flag for flag in extra_cuda_flags if flag != "-std=c++14"]
+ 
+-extra_cuda_flags += cc_flag
+ 
+ 
+ setup(
+@@ -105,8 +89,8 @@ setup(
+                 extra_cuda_flags
+             ),
+         }
+-    )],
+-    cmdclass={'build_ext': BuildExtension},
++    )] if build_cuda else [],
++    cmdclass={'build_ext': BuildExtension} if build_cuda else {},
+     classifiers=[
+         'License :: OSI Approved :: Apache Software License',
+         'Operating System :: POSIX :: Linux',
