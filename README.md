@@ -19,10 +19,6 @@ UniStab predicts protein stability changes from wild-type and mutant sequences a
 
 ![UniStab model overview](assets/model.png)
 
-| 🧬 Sequence input | 🐳 Ready-to-use environment | 📊 Flexible prediction |
-| --- | --- | --- |
-| Supply wild-type and mutant sequences | Pull the container with dependencies included | Predict with or without experimental labels |
-
 **Negative predicted ΔΔG means increased stability.**
 
 ## Quick start
