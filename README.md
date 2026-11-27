@@ -15,7 +15,7 @@
 
 </div>
 
-UniStab predicts protein stability changes from wild-type and mutant sequences across **single-point**, **multi-point**, and **indel** mutations. It combines a pretrained protein folding model with implicit structure learning in an end-to-end framework.
+UniStab predicts protein stability changes from wild-type and mutant sequences across **single-point**, **multi-point**, and **indel** mutations.
 
 ![UniStab model overview](assets/model.png)
 
@@ -49,13 +49,13 @@ docker run --rm --gpus all --user "$(id -u):$(id -g)" \
   --data /input/mutations.csv --output /output
 ```
 
-Find your predictions in **`results/Test_predictions.csv`**. The default batch size is 1 and OpenFold runs without compiling CUDA extensions.
+Predictions are saved to **`results/Test_predictions.csv`**. No OpenFold CUDA compilation is required.
 
-For offline use, cache preparation and Apptainer/Singularity commands, see the [container guide](docs/containers.md). Environment comparisons and preview validation results are in the [validation record](docs/validation.md).
+See the [container guide](docs/containers.md) for offline and HPC use, and the [validation record](docs/validation.md) for tested configurations.
 
 ## Local installation
 
-The local environment uses **Python 3.10 · PyTorch 2.2.2 / CUDA 12.1 · Lightning 1.9.5**.
+**Python 3.10 · PyTorch 2.2.2 / CUDA 12.1 · Lightning 1.9.5**
 
 ```bash
 conda env create -f env.yaml
@@ -65,68 +65,20 @@ unistab predict --checkpoint weights/unistab.ckpt \
   --data examples/mutations.csv --output results
 ```
 
-The installer applies the pinned dependencies in `requirements.lock` and the [OpenFold compatibility patch](patches/openfold-native-attention.patch). Use it to set up ESMFold and OpenFold together. The previous environment is available in the [historical environment snapshot](docs/environment-legacy.yaml).
-
-<details>
-<summary><strong>Build the container locally</strong></summary>
-
-```bash
-docker build --platform linux/amd64 -t unistab:local .
-```
-
-Use `unistab:local` in place of the GHCR image in the prediction command above.
-
-</details>
-
 ## Input and output
 
-Provide a CSV with full, uppercase amino-acid sequences:
+Required columns: `wt_seq` and `mut_seq`, containing full uppercase sequences (standard amino acids and `X`). Names, labels and metadata are optional:
 
 ```csv
 WT_name,wt_seq,mut_seq
 example,ACDEFGHIK,ACNEFGHIK
 ```
 
-| Column | Required | Description |
-| --- | --- | --- |
-| `wt_seq` | Yes | Wild-type sequence; standard amino acids and `X` |
-| `mut_seq` | Yes | Mutant sequence; insertions and deletions change its length |
-| `WT_name` | No | Sample identifier |
-| `ddG_ML` | No | Experimental label for evaluation |
-| Other columns | No | Metadata preserved in the prediction output |
+The output preserves input columns and row order, adding `predicted_ddg`. Experimental labels in `ddG_ML` are evaluated in `Test_metrics.json`. Use `--label-sign positive-stabilizing` if positive experimental values indicate stabilization; the default is negative-stabilizing. See [labeled.csv](examples/labeled.csv) for a positive-stabilizing example.
 
-See [mutations.csv](examples/mutations.csv) for single-point, double-point and insertion examples. Invalid sequences are reported with their row numbers.
+Prediction uses the first visible GPU and batch size 1. Select a GPU with `--device cuda:0`. Keep batch size 1 for consistent comparisons: padding mixed sequence lengths can affect predictions.
 
-For labeled data, use `--label-sign negative-stabilizing` (default) or `--label-sign positive-stabilizing` to match your experimental convention. This controls evaluation; predictions always use negative values for increased stability. The supplied [labeled example](examples/labeled.csv) uses `--label-sign positive-stabilizing`.
-
-| Output | Contents |
-| --- | --- |
-| `Test_predictions.csv` | Input columns and row order preserved, with `predicted_ddg` added |
-| `Test_metrics.json` | Evaluation on labeled rows, with explanations for undefined metrics |
-| `Test_results.npz` | Prediction, target and metric arrays in the legacy format |
-| `Test_run.json` | Device, backend, timing and peak GPU memory |
-| `checkpoint.txt` | Checkpoint path |
-
-Use `--name` to change the `Test` prefix and a separate output directory for each run. Use `--device cuda:0` to choose a GPU; otherwise, the first visible GPU is selected. **Keep batch size 1 for consistent comparisons:** padding mixed sequence lengths in larger batches can affect predictions with the released model.
-
-<details>
-<summary><strong>Attention backends and optional CUDA extensions</strong></summary>
-
-| Option | Behavior |
-| --- | --- |
-| `--backend auto` | Default; uses native PyTorch when an optional kernel is unavailable or incompatible |
-| `--backend torch` | Uses native PyTorch for custom-kernel calls |
-| `--backend cuda` | Requires the optional compiled extension |
-
-For training, select the backend with `UNISTAB_ATTENTION_BACKEND`. To build the optional extension in a CUDA development environment, set `TORCH_CUDA_ARCH_LIST` for your GPU and run:
-
-```bash
-UNISTAB_BUILD_CUDA=1 python scripts/install_openfold.py
-```
-
-Use a CUDA toolkit matching PyTorch. The standard installer and container use the compilation-free path.
-
-</details>
+Run `unistab predict --help` for all options.
 
 ## Training and development
 
@@ -144,9 +96,7 @@ python -m src.train_lightning --config config/default.yaml \
 pytest -q
 ```
 
-Adjust the training batch size to your sequence lengths and GPU memory; BatchNorm requires more than one sample per training batch. The training loader converts MegaScale labels to the model's negative-stabilizing convention.
-
-The legacy commands `python src/inference.py ...`, `bash infe.sh ...`, and `python src/train_lightning.py ...` remain available. The `unistab/` package handles prediction, while model definitions retain the class paths used by existing checkpoints.
+Training requires at least two samples per batch for BatchNorm. The loader converts MegaScale labels to the negative-stabilizing convention.
 
 ## Troubleshooting
 
@@ -160,12 +110,7 @@ The legacy commands `python src/inference.py ...`, `bash infe.sh ...`, and `pyth
 
 ## Acknowledgments
 
-We gratefully acknowledge the following projects and their contributions:
-
-- **ThermoMPNN-D**: Transfer learning framework for protein stability prediction ([Dieckhaus et al., 2024](https://www.pnas.org/doi/abs/10.1073/pnas.2314853121))
-- **ESMFold**: Evolutionary-scale protein structure prediction ([Lin et al., 2023](https://www.science.org/doi/10.1126/science.ade2574))
-
-Parts of the codebase are adapted from these excellent works.
+Parts of this codebase are adapted from [ESMFold](https://www.science.org/doi/10.1126/science.ade2574) and [ThermoMPNN-D](https://www.pnas.org/doi/abs/10.1073/pnas.2314853121).
 
 ## Citation
 
@@ -175,42 +120,9 @@ Parts of the codebase are adapted from these excellent works.
     title = {A unified predictor of protein stability changes across all mutation types via implicit structure learning},
     journal = {Chemical Science},
     year = {2026},
-    month = {08},
-    issn = {2041-6520},
     doi = {10.1039/d6sc02103d},
-    url = {https://doi.org/10.1039/d6sc02103d},
-    eprint = {https://pubs.rsc.org/sc/article-pdf/doi/10.1039/d6sc02103d/13623148/d6sc02103d.pdf},
 }
 ```
-
-<details>
-<summary><strong>Related references</strong></summary>
-
-```bibtex
-@article{lin2023evolutionary,
-  title={Evolutionary-scale prediction of atomic-level protein structure with a language model},
-  author={Lin, Zeming and Akin, Halil and Rao, Roshan and Hie, Brian and Zhu, Zhongkai and Lu, Wenting and Smetanin, Nikita and Verkuil, Robert and Kabeli, Ori and Shmueli, Yaniv and others},
-  journal={Science},
-  volume={379},
-  number={6637},
-  pages={1123--1130},
-  year={2023},
-  publisher={American Association for the Advancement of Science}
-}
-
-@article{dieckhaus2025protein,
-  title={Protein stability models fail to capture epistatic interactions of double point mutations},
-  author={Dieckhaus, Henry and Kuhlman, Brian},
-  journal={Protein Science},
-  volume={34},
-  number={1},
-  pages={e70003},
-  year={2025},
-  publisher={Wiley Online Library}
-}
-```
-
-</details>
 
 ## License
 
